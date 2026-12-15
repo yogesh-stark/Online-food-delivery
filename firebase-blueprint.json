@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A Burmese-Chennai street-food dish served at Nanban Atho Kadai.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tamilName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "englishName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "priceInr": { "type": "number" },
+        "category": {
+          "type": "string",
+          "enum": ["Atho", "Egg Items", "Chicken", "Prawn", "Soups", "Veg Items", "Special Items", "Other Items"]
+        },
+        "dietary": { "type": "string", "enum": ["veg", "egg", "non-veg"] },
+        "description": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "isAvailable": { "type": "boolean" },
+        "isPopular": { "type": "boolean" },
+        "isBestSeller": { "type": "boolean" },
+        "featuredOnHome": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tamilName", "englishName", "priceInr", "category", "dietary", "description", "imageUrl", "isAvailable"]
+    },
+    "ShopConfig": {
+      "title": "ShopConfig",
+      "description": "Public operational settings for Nanban Atho Kadai including shop open/close state and offer configuration.",
+      "type": "object",
+      "properties": {
+        "manualClosedOverride": { "type": "boolean" },
+        "openingTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "maxLength": 5 },
+        "closingTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "maxLength": 5 },
+        "minOrderInr": { "type": "number" },
+        "freeDeliveryThresholdInr": { "type": "number" },
+        "flatDiscountThresholdInr": { "type": "number" },
+        "flatDiscountAmountInr": { "type": "number" },
+        "flatDiscountActive": { "type": "boolean" },
+        "offerBannerText": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["manualClosedOverride", "openingTime", "closingTime", "minOrderInr", "freeDeliveryThresholdInr", "flatDiscountThresholdInr", "flatDiscountAmountInr", "flatDiscountActive", "offerBannerText"]
+    },
+    "CustomerProfile": {
+      "title": "CustomerProfile",
+      "description": "Private customer account details isolated per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "phone", "email", "createdAt", "updatedAt"]
+    },
+    "SavedAddress": {
+      "title": "SavedAddress",
+      "description": "Saved customer delivery address within Chennai.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fullAddress": { "type": "string", "minLength": 5, "maxLength": 350 },
+        "landmark": { "type": "string", "maxLength": 150 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "label", "fullAddress", "landmark", "lat", "lng", "isDefault", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Online food order placed for delivery within 5 km of Nanban Atho Kadai.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerPhone": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "deliveryAddress": { "type": "string", "minLength": 5, "maxLength": 350 },
+        "deliveryLandmark": { "type": "string", "maxLength": 150 },
+        "deliveryLat": { "type": "number" },
+        "deliveryLng": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "roundedDistanceKm": { "type": "number" },
+        "items": { "type": "array" },
+        "subtotalInr": { "type": "number" },
+        "deliveryFeeInr": { "type": "number" },
+        "discountInr": { "type": "number" },
+        "totalInr": { "type": "number" },
+        "specialInstructions": { "type": "string", "maxLength": 300 },
+        "paymentMethod": { "type": "string", "enum": ["upi_qr"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "failed", "refunded"] },
+        "upiTransactionId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paymentPhone": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "orderStatus": {
+          "type": "string",
+          "enum": [
+            "Order placed",
+            "Payment confirmed",
+            "Order accepted",
+            "Food preparation started",
+            "Food ready",
+            "Out for delivery",
+            "Delivered",
+            "Cancelled"
+          ]
+        },
+        "rejectionReason": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNumber",
+        "customerId",
+        "customerName",
+        "customerPhone",
+        "deliveryAddress",
+        "deliveryLandmark",
+        "deliveryLat",
+        "deliveryLng",
+        "distanceKm",
+        "roundedDistanceKm",
+        "items",
+        "subtotalInr",
+        "deliveryFeeInr",
+        "discountInr",
+        "totalInr",
+        "specialInstructions",
+        "paymentMethod",
+        "paymentStatus",
+        "upiTransactionId",
+        "paymentPhone",
+        "orderStatus",
+        "rejectionReason",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RiderTracking": {
+      "title": "RiderTracking",
+      "description": "Real delivery-agent location updates keyed by orderId.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driverName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "driverPhone": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "driverName", "driverPhone", "lat", "lng", "note", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized store administrators who can manage menu, shop config, orders, and rider dispatch.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Public food menu catalog managed by Admins."
+    },
+    "/shopConfig/{configId}": {
+      "schema": { "$ref": "#/entities/ShopConfig" },
+      "description": "Store open/close, operating hours, and offer rules (configId == 'main')."
+    },
+    "/customers/{uid}": {
+      "schema": { "$ref": "#/entities/CustomerProfile" },
+      "description": "Owner-isolated customer profile PII."
+    },
+    "/customers/{uid}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/SavedAddress" },
+      "description": "Owner-isolated saved delivery addresses."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders readable by owner and Admins."
+    },
+    "/riderTracking/{orderId}": {
+      "schema": { "$ref": "#/entities/RiderTracking" },
+      "description": "Real delivery-agent coordinates for active orders."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Admin RBAC registry."
+    }
+  }
+}

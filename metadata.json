@@ -1,0 +1,6 @@
+{
+  "name": "Nanban Atho Kadai",
+  "description": "Authentic Burmese-Chennai street food online ordering platform for Nanban Atho Kadai (நண்பன் அத்தோ கடை) in Tiruvottiyur, Chennai.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

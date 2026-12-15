@@ -1,0 +1,343 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.phone_number != null
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'yoge262007@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation helper: MenuItem
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'id', 'tamilName', 'englishName', 'priceInr', 'category',
+          'dietary', 'description', 'imageUrl', 'isAvailable', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'tamilName', 'englishName', 'priceInr', 'category',
+          'dietary', 'description', 'imageUrl', 'isAvailable',
+          'isPopular', 'isBestSeller', 'featuredOnHome', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.tamilName is string && data.tamilName.size() >= 1 && data.tamilName.size() <= 120 &&
+        data.englishName is string && data.englishName.size() >= 1 && data.englishName.size() <= 120 &&
+        data.priceInr is number && data.priceInr >= 1 && data.priceInr <= 5000 &&
+        data.category in ['Atho', 'Egg Items', 'Chicken', 'Prawn', 'Soups', 'Veg Items', 'Special Items', 'Other Items'] &&
+        data.dietary in ['veg', 'egg', 'non-veg'] &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 600 &&
+        data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500 &&
+        data.isAvailable is bool &&
+        (!('isPopular' in data) || data.isPopular is bool) &&
+        (!('isBestSeller' in data) || data.isBestSeller is bool) &&
+        (!('featuredOnHome' in data) || data.featuredOnHome is bool) &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation helper: ShopConfig
+    function isValidShopConfig(data) {
+      return data.keys().hasAll([
+          'manualClosedOverride', 'openingTime', 'closingTime',
+          'minOrderInr', 'freeDeliveryThresholdInr',
+          'flatDiscountThresholdInr', 'flatDiscountAmountInr',
+          'flatDiscountActive', 'offerBannerText', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'manualClosedOverride', 'openingTime', 'closingTime',
+          'minOrderInr', 'freeDeliveryThresholdInr',
+          'flatDiscountThresholdInr', 'flatDiscountAmountInr',
+          'flatDiscountActive', 'offerBannerText', 'updatedAt'
+        ]) &&
+        data.manualClosedOverride is bool &&
+        data.openingTime is string && data.openingTime.size() == 5 &&
+        data.openingTime.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+        data.closingTime is string && data.closingTime.size() == 5 &&
+        data.closingTime.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+        data.minOrderInr is number && data.minOrderInr >= 1 && data.minOrderInr <= 5000 &&
+        data.freeDeliveryThresholdInr is number && data.freeDeliveryThresholdInr >= 100 && data.freeDeliveryThresholdInr <= 10000 &&
+        data.flatDiscountThresholdInr is number && data.flatDiscountThresholdInr >= 100 && data.flatDiscountThresholdInr <= 10000 &&
+        data.flatDiscountAmountInr is number && data.flatDiscountAmountInr >= 0 && data.flatDiscountAmountInr <= 1000 &&
+        data.flatDiscountActive is bool &&
+        data.offerBannerText is string && data.offerBannerText.size() <= 200 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation helper: CustomerProfile
+    function isValidCustomerProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'fullName', 'phone', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'fullName', 'phone', 'email', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == uid &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+        data.phone is string && data.phone.size() <= 20 &&
+        data.email is string && data.email.size() <= 150 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation helper: SavedAddress
+    function isValidSavedAddress(data, uid, addressId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'label', 'fullAddress', 'landmark',
+          'lat', 'lng', 'isDefault', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'label', 'fullAddress', 'landmark',
+          'lat', 'lng', 'isDefault', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == addressId &&
+        isValidId(data.uid) &&
+        data.uid == uid &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 40 &&
+        data.fullAddress is string && data.fullAddress.size() >= 5 && data.fullAddress.size() <= 350 &&
+        data.landmark is string && data.landmark.size() <= 150 &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.isDefault is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation helper: Order
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'customerId', 'customerName', 'customerPhone',
+          'deliveryAddress', 'deliveryLandmark', 'deliveryLat', 'deliveryLng',
+          'distanceKm', 'roundedDistanceKm', 'items', 'subtotalInr',
+          'deliveryFeeInr', 'discountInr', 'totalInr', 'specialInstructions',
+          'paymentMethod', 'paymentStatus', 'upiTransactionId', 'paymentPhone',
+          'orderStatus', 'rejectionReason', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderNumber', 'customerId', 'customerName', 'customerPhone',
+          'deliveryAddress', 'deliveryLandmark', 'deliveryLat', 'deliveryLng',
+          'distanceKm', 'roundedDistanceKm', 'items', 'subtotalInr',
+          'deliveryFeeInr', 'discountInr', 'totalInr', 'specialInstructions',
+          'paymentMethod', 'paymentStatus', 'upiTransactionId', 'paymentPhone',
+          'orderStatus', 'rejectionReason', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 32 &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.customerPhone is string && data.customerPhone.size() >= 10 && data.customerPhone.size() <= 20 &&
+        data.deliveryAddress is string && data.deliveryAddress.size() >= 5 && data.deliveryAddress.size() <= 350 &&
+        data.deliveryLandmark is string && data.deliveryLandmark.size() <= 150 &&
+        data.deliveryLat is number && data.deliveryLat >= -90 && data.deliveryLat <= 90 &&
+        data.deliveryLng is number && data.deliveryLng >= -180 && data.deliveryLng <= 180 &&
+        data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 5.0 &&
+        data.roundedDistanceKm is number && data.roundedDistanceKm >= 1 && data.roundedDistanceKm <= 5 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 30 &&
+        data.items[0] is map &&
+        data.subtotalInr is number && data.subtotalInr >= 200 && data.subtotalInr <= 100000 &&
+        data.deliveryFeeInr is number && data.deliveryFeeInr >= 0 && data.deliveryFeeInr <= 100 &&
+        data.discountInr is number && data.discountInr >= 0 && data.discountInr <= 1000 &&
+        data.totalInr is number && data.totalInr >= 1 && data.totalInr <= 100100 &&
+        data.specialInstructions is string && data.specialInstructions.size() <= 300 &&
+        data.paymentMethod == 'upi_qr' &&
+        data.paymentStatus in ['pending', 'paid', 'failed', 'refunded'] &&
+        data.upiTransactionId is string &&
+        data.upiTransactionId.size() >= 6 &&
+        data.upiTransactionId.size() <= 40 &&
+        data.upiTransactionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.paymentPhone is string &&
+        data.paymentPhone.size() >= 10 &&
+        data.paymentPhone.size() <= 20 &&
+        data.orderStatus in [
+          'Order placed',
+          'Payment confirmed',
+          'Order accepted',
+          'Food preparation started',
+          'Food ready',
+          'Out for delivery',
+          'Delivered',
+          'Cancelled'
+        ] &&
+        data.rejectionReason is string && data.rejectionReason.size() <= 250 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation helper: RiderTracking
+    function isValidRiderTracking(data, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'driverName', 'driverPhone', 'lat', 'lng', 'note', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'driverName', 'driverPhone', 'lat', 'lng', 'note', 'updatedAt'
+        ]) &&
+        isValidId(data.orderId) &&
+        data.orderId == orderId &&
+        data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 80 &&
+        data.driverPhone is string && data.driverPhone.size() >= 10 && data.driverPhone.size() <= 20 &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.note is string && data.note.size() <= 200 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation helper: AdminMember
+    function isValidAdminMember(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'addedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'addedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.addedAt is timestamp;
+    }
+
+    // Connection health check (non-sensitive ping)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Public menu catalog (Admin write-only)
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(itemId) && isValidMenuItem(incoming()) &&
+        incoming().id == itemId && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(itemId) && isValidMenuItem(incoming()) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // Public shop settings (doc ID strictly 'main', Admin write-only)
+    match /shopConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'main';
+      allow create: if isAdmin() && isValidId(configId) && configId == 'main' &&
+        isValidShopConfig(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(configId) && configId == 'main' &&
+        isValidShopConfig(incoming()) && incoming().updatedAt == request.time;
+    }
+
+    // Private customer PII profile
+    match /customers/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(uid) && isOwner(uid) &&
+        isValidCustomerProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(uid) && (isOwner(uid) || isAdmin()) &&
+        isValidCustomerProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'email', 'updatedAt']);
+
+      // Owner-isolated saved addresses subcollection (Master Gate checks parent doc existence)
+      match /addresses/{addressId} {
+        allow get: if isValidId(uid) && isValidId(addressId) && (isOwner(uid) || isAdmin());
+        allow list: if isValidId(uid) && (isOwner(uid) || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(uid) && isValidId(addressId) && isOwner(uid) &&
+          exists(/databases/$(database)/documents/customers/$(uid)) &&
+          isValidSavedAddress(incoming(), uid, addressId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(uid) && isValidId(addressId) && (isOwner(uid) || isAdmin()) &&
+          exists(/databases/$(database)/documents/customers/$(uid)) &&
+          isValidSavedAddress(incoming(), uid, addressId) &&
+          incoming().id == existing().id &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['label', 'fullAddress', 'landmark', 'lat', 'lng', 'isDefault', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(addressId) && (isOwner(uid) || isAdmin());
+      }
+    }
+
+    // Customer orders (owner or Admin read; strict create & action-based update)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (isAdmin() || existing().customerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.customerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().paymentMethod == 'upi_qr' &&
+        incoming().paymentStatus == 'pending' &&
+        incoming().orderStatus == 'Order placed' &&
+        incoming().rejectionReason == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().paymentMethod == existing().paymentMethod &&
+        incoming().upiTransactionId == existing().upiTransactionId &&
+        incoming().paymentPhone == existing().paymentPhone &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Admin full fulfillment, UPI payment confirmation & order control
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderStatus', 'paymentStatus', 'rejectionReason', 'updatedAt'
+          ])) ||
+          // Customer cancelling before kitchen confirmation
+          (existing().customerId == request.auth.uid &&
+            existing().orderStatus == 'Order placed' &&
+            existing().paymentStatus == 'pending' &&
+            incoming().orderStatus == 'Cancelled' &&
+            incoming().paymentStatus == 'failed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentStatus', 'orderStatus', 'rejectionReason', 'updatedAt'
+            ]))
+        );
+    }
+
+    // Real delivery-agent tracking coordinates linked to an order
+    match /riderTracking/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (
+        isAdmin() || (
+          exists(/databases/$(database)/documents/orders/$(orderId)) &&
+          get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid
+        )
+      );
+      allow create, update: if isAdmin() && isValidId(orderId) &&
+        exists(/databases/$(database)/documents/orders/$(orderId)) &&
+        isValidRiderTracking(incoming(), orderId) &&
+        incoming().updatedAt == request.time;
+    }
+
+    // Admin registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow create, update, delete: if isAdmin() && isValidId(uid) &&
+        isValidAdminMember(incoming(), uid);
+    }
+  }
+}
